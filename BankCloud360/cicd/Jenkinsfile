@@ -1,0 +1,31 @@
+pipeline {
+  agent any
+  options { timestamps(); disableConcurrentBuilds() }
+  parameters {
+    booleanParam(name: 'PUSH_IMAGES', defaultValue: false, description: 'Push images to registry after tests')
+    string(name: 'REGISTRY_PREFIX', defaultValue: '', description: 'Example: registry.example.com/team')
+  }
+  environment { IMAGE_TAG = "${BUILD_NUMBER}" }
+  stages {
+    stage('Test') { steps { sh 'python3 -m pip install -r requirements-dev.txt && python3 -m pytest -q' } }
+    stage('Build images') { steps { script {
+      ['customer-service','account-service','transaction-service','notification-service'].each { svc ->
+        sh "docker build -f microservices/${svc}/Dockerfile -t bankcloud360/${svc}:${IMAGE_TAG} ."
+      }
+    } } }
+    stage('Push images') {
+      when { expression { params.PUSH_IMAGES } }
+      steps { script {
+        if (!params.REGISTRY_PREFIX?.trim()) { error('REGISTRY_PREFIX is required when PUSH_IMAGES is true') }
+        withCredentials([usernamePassword(credentialsId: 'bankcloud360-registry', usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
+          sh "echo \"\$REG_PASS\" | docker login ${params.REGISTRY_PREFIX.tokenize('/')[0]} -u \"\$REG_USER\" --password-stdin"
+          ['customer-service','account-service','transaction-service','notification-service'].each { svc ->
+            sh "docker tag bankcloud360/${svc}:${IMAGE_TAG} ${params.REGISTRY_PREFIX}/${svc}:${IMAGE_TAG}"
+            sh "docker push ${params.REGISTRY_PREFIX}/${svc}:${IMAGE_TAG}"
+          }
+        }
+      } }
+    }
+  }
+  post { always { cleanWs() } }
+}

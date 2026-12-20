@@ -1,0 +1,11 @@
+# Known limitations and risks
+- Dev Terraform is billable and **not production ready**; RDS single AZ, one NAT gateway, no cross-region failover.
+- No Kubernetes manifests, ingress controller, TLS termination, workload identity, network policies or image scanning.
+- No API authentication/authorization, fraud controls, rate limiting or customer PII protection.
+- Notification endpoint is a stub; no event bus or delivery mechanism.
+- Schema initialized with `create_all` at startup; replace with Alembic migrations.
+- Shared database and permissive subnet-based DB SG need per-service isolation and workload security groups.
+- EKS public endpoint restricted to supplied CIDRs; for production prefer private-only API.
+- Terraform DB password enters state; use encrypted remote state with access control, rotate secrets, and consider managed master password.
+- SQLite tests do not validate PostgreSQL locking, deadlock behavior or high-concurrency transfers.
+- Do not deploy with real banking data or treat this as RBI compliance certification.
